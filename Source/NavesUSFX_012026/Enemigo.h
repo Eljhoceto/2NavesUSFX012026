@@ -19,10 +19,20 @@ public:
 
 	UStaticMeshComponent* MallaEnemigo;
 
+	bool bMovimientoAutonomo = true;
+	FVector PosicionDestinoGameMode;
+
+	bool bTornadoVertical = false;
+	bool bTornadoHorizontal = false;
+	float AnguloTornado = 0.0f;
+	int32 IndiceEnFormacion = 0;
+	float VelocidadFormacion = 1500.0f;
+
+
 private:
 	TArray<FVector> PuntosPatrulla;
 	int32 IndiceActual;
-	float Velocidad = 500.0f;
+	float Velocidad = 1000.0f;
 
 
 protected:

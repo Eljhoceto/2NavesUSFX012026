@@ -1,90 +1,145 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "Enemigo.h"
 #include "Components/StaticMeshComponent.h"
 
-// Sets default values
 AEnemigo::AEnemigo()
 {
- 	// Set this actor to call Tick() every frame.  You can turn this off to improve performance if you don't need it.
-	PrimaryActorTick.bCanEverTick = true;
-
-	MallaEnemigo = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MallaEnemigo"));
-	RootComponent = MallaEnemigo;
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> MallaAsset(TEXT("/Script/Engine.StaticMesh'/Game/StarSparrow/Meshes/Examples/SM_StarSparrow09.SM_StarSparrow09'"));
-	if (MallaAsset.Succeeded())
-	{
-		MallaEnemigo->SetStaticMesh(MallaAsset.Object);
-	}
+    PrimaryActorTick.bCanEverTick = true;
+    MallaEnemigo = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("MallaEnemigo"));
+    RootComponent = MallaEnemigo;
+    static ConstructorHelpers::FObjectFinder<UStaticMesh> MallaAsset(TEXT("/Script/Engine.StaticMesh'/Game/StarSparrow/Meshes/Examples/SM_StarSparrow09.SM_StarSparrow09'"));
+    if (MallaAsset.Succeeded())
+    {
+        MallaEnemigo->SetStaticMesh(MallaAsset.Object);
+        MallaEnemigo->SetWorldScale3D(FVector(0.3f, 0.3f, 0.3f));
+    }
 }
 
-// Called when the game starts or when spawned
 void AEnemigo::BeginPlay()
 {
-	Super::BeginPlay();
+    Super::BeginPlay();
+    FVector PosInicial = GetActorLocation();
 
-	FVector PosInicial = GetActorLocation();
-	// Sirve para ver por donde patrulla
+    for (int32 i = 0; i < 500; i++)
+    {
+        float X = FMath::RandRange(-2000.f, 2000.f);
+        float Y = FMath::RandRange(-2000.f, 2000.f);
+        float Z = FMath::RandRange(0.f, 500.f);
+        PuntosPatrulla.Add(PosInicial + FVector(X, Y, Z));
+    }
 
-	// Cuadrado
-	PuntosPatrulla.Add(PosInicial + FVector(0.f, 0.f, 0.f));
-	PuntosPatrulla.Add(PosInicial + FVector(800.f, 0.f, 0.f));
-	PuntosPatrulla.Add(PosInicial + FVector(800.f, 800.f, 0.f));
-	PuntosPatrulla.Add(PosInicial + FVector(0.f, 800.f, 0.f));
-
-
-	// Zigzag
-	PuntosPatrulla.Add(PosInicial +  FVector(200.f, 0.f, 0.f));
-	PuntosPatrulla.Add(PosInicial +  FVector(400.f, 400.f, 0.f));
-	PuntosPatrulla.Add(PosInicial +  FVector(600.f, 0.f, 0.f));
-	PuntosPatrulla.Add(PosInicial +  FVector(800.f, 400.f, 0.f));
-
-
-	// Circulo
-	float Radio = 400.f;
-	FVector Centro = PosInicial + FVector(400.f, 400.f, 0.f);
-	PuntosPatrulla.Add(Centro + FVector(Radio, 0.f, 0.f));
-	PuntosPatrulla.Add(Centro + FVector(283.f, 283.f, 0.f));
-	PuntosPatrulla.Add(Centro + FVector(0.f, Radio, 0.f));
-	PuntosPatrulla.Add(Centro + FVector(-283.f, 283.f, 0.f));
-	PuntosPatrulla.Add(Centro + FVector(-Radio, 0.f, 0.f));
-	PuntosPatrulla.Add(Centro + FVector(-283.f, -283.f, 0.f));
-	PuntosPatrulla.Add(Centro + FVector(0.f, -Radio, 0.f));
-	PuntosPatrulla.Add(Centro + FVector(283.f, -283.f, 0.f));
-
-	// Espiral hacia afuera
-	PuntosPatrulla.Add(PosInicial +  FVector(200.f, 100.f, 0.f));
-	PuntosPatrulla.Add(PosInicial +  FVector(500.f, 300.f, 0.f));
-	PuntosPatrulla.Add(PosInicial +  FVector(900.f, 600.f, 0.f));
-	PuntosPatrulla.Add(PosInicial +  FVector(1200.f, 1000.f, 0.f));
-
-	IndiceActual = 0;
-	
+    Velocidad = FMath::RandRange(800.f, 1200.f);
+    IndiceActual = 0;
 }
 
-// Called every frame
 void AEnemigo::Tick(float DeltaTime)
 {
-	Super::Tick(DeltaTime);
+    Super::Tick(DeltaTime);
+    FVector PosActual = GetActorLocation();
 
-	if (PuntosPatrulla.Num() == 0) return;
+    if (bMovimientoAutonomo)
+    {
+        // Patrulla aleatoria
+        if (PuntosPatrulla.Num() == 0) return;
+        FVector Destino = PuntosPatrulla[IndiceActual];
+        FVector Direccion = (Destino - PosActual).GetSafeNormal();
+        SetActorLocation(PosActual + Direccion * Velocidad * DeltaTime);
+        if (FVector::Dist(PosActual, Destino) < 10.f)
+        {
+            IndiceActual = (IndiceActual + 1) % PuntosPatrulla.Num();
+        }
+    }
+    else if (bTornadoVertical)
+    {
+        AnguloTornado += DeltaTime * 150.f;
 
-	// Punto destino actual
-	FVector Destino = PuntosPatrulla[IndiceActual];
-	FVector PosActual = GetActorLocation();
+        int32 TotalNaves = 355;
+        int32 TotalAnillos = 10;
 
-	// Direcci�n hacia el destino
-	FVector Direccion = (Destino - PosActual).GetSafeNormal();
+        // Fórmula: calcular en qué anillo está esta nave
+        // Distribución: anillo base tiene más naves, punta menos
+        // Pesos: 30, 25, 20, 15, 10, 7, 5 (suma aproximada 100%, escala a 200)
+        int32 NavesAnillo[10] = { 100, 85, 65, 45, 25, 15, 10, 5, 3 ,2};
 
-	// Mover hacia el destino
-	SetActorLocation(PosActual + Direccion * Velocidad * DeltaTime);
+        // Encontrar anillo usando fórmula acumulativa
+        int32 Anillo = 0;
+        int32 Acumulado = 0;
+        int32 PosEnAnillo = 0;
+        for (int32 a = 0; a < TotalAnillos; a++)
+        {
+            if (IndiceEnFormacion < Acumulado + NavesAnillo[a])
+            {
+                Anillo = a;
+                PosEnAnillo = IndiceEnFormacion - Acumulado;
+                break;
+            }
+            Acumulado += NavesAnillo[a];
+        }
 
-	// Si lleg� al punto, avanzar al siguiente
-	if (FVector::Dist(PosActual, Destino) < 10.f)
-	{
-		IndiceActual = (IndiceActual + 1) % PuntosPatrulla.Num();
-	}
+        int32 TotalEnAnillo = NavesAnillo[Anillo];
+        float PorcentajeAnillo = (float)Anillo / (TotalAnillos - 1); // 0.0=base, 1.0=punta
+
+        // Radio decrece de base a punta
+        float RadioBase = 1400.f;
+        float RadioPunta = 80.f;
+        float Radio = FMath::Lerp(RadioBase, RadioPunta, PorcentajeAnillo);
+
+        // Altura: base arriba, punta abajo
+        float AlturaBase = -2055.f + 300.f;
+        float AlturaTope = AlturaBase + 3200.f;
+        float AlturaNave = FMath::Lerp(AlturaTope, AlturaBase + 100.f, PorcentajeAnillo);
+
+        float AnguloPropio = (360.f / TotalEnAnillo) * PosEnAnillo;
+        float Radianes = FMath::DegreesToRadians(AnguloTornado + AnguloPropio);
+
+        FVector NuevaPosicion = FVector(
+            PosicionDestinoGameMode.X + Radio * FMath::Cos(Radianes),
+            PosicionDestinoGameMode.Y + Radio * FMath::Sin(Radianes),
+            AlturaNave
+        );
+
+        SetActorLocation(NuevaPosicion);
+    }
+    else if (bTornadoHorizontal)
+    {
+        AnguloTornado += DeltaTime * 150.f;
+
+        int32 TotalAnillos = 10;
+        int32 NavesAnillo[10] = { 100, 85, 65, 45, 25, 15, 10, 5, 3 ,2 };
+
+        int32 Anillo = 0;
+        int32 Acumulado = 0;
+        int32 PosEnAnillo = 0;
+        for (int32 a = 0; a < TotalAnillos; a++)
+        {
+            if (IndiceEnFormacion < Acumulado + NavesAnillo[a])
+            {
+                Anillo = a;
+                PosEnAnillo = IndiceEnFormacion - Acumulado;
+                break;
+            }
+            Acumulado += NavesAnillo[a];
+        }
+
+        int32 TotalEnAnillo = NavesAnillo[Anillo];
+        float PorcentajeAnillo = (float)Anillo / (TotalAnillos - 1);
+
+        float Radio = FMath::Lerp(1400.f, 80.f, PorcentajeAnillo);
+
+        // Centro fijo para todos los anillos → tornado no se inclina
+        float AlturaCentro = -2055.f + 1500.f; // altura fija al centro del tornado
+
+        // Eje del tornado a lo largo de Y (de lado a lado del pawn)
+        float DesplazamientoY = FMath::Lerp(-1400.f, 1400.f, PorcentajeAnillo);
+
+        float AnguloPropio = (360.f / TotalEnAnillo) * PosEnAnillo;
+        float Radianes = FMath::DegreesToRadians(AnguloTornado + AnguloPropio);
+
+        FVector NuevaPosicion = FVector(
+            PosicionDestinoGameMode.X + Radio * FMath::Cos(Radianes),
+            PosicionDestinoGameMode.Y + DesplazamientoY,
+            AlturaCentro + Radio * FMath::Sin(Radianes)
+        );
+
+        SetActorLocation(NuevaPosicion);
+    }
 }
-
