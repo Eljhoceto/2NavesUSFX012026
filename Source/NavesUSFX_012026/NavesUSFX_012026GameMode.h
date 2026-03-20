@@ -9,25 +9,27 @@ UCLASS(minimalapi)
 class ANavesUSFX_012026GameMode : public AGameModeBase
 {
     GENERATED_BODY()
+
 public:
     ANavesUSFX_012026GameMode();
     virtual void BeginPlay() override;
 
-    TArray<AEnemigo*> AEnemigos;
-    int32 CantidadNaves = 355;
+    // Cuántos enemigos por tipo — cámbialo libremente
+    int32 CantidadPorTipo = 2;
 
-    // Timers
-    FTimerHandle TimerCiclo;
+    // Cuadrilla 1: aéreos
+    TArray<AEnemigo*> Cuadrilla1;
 
-    // Funciones de cada fase
-    void FaseMovimientoAutonomo();
-    void FaseTornadoVertical();
-    void FaseMovimientoAutonomo2();
-    void FaseTornadoHorizontal();
+    // Cuadrilla 2: terrestres + acuáticos
+    TArray<AEnemigo*> Cuadrilla2;
 
-    APawn* PlayerPawn;
+    // Timer que revisa si la cuadrilla 1 ya desapareció
+    FTimerHandle TimerRevision;
 
-    // Duración de cada fase en segundos
-    float DuracionAutonomo = 20.0f;
-    float DuracionTornado = 20.0f;
+    // Spawns
+    void SpawnCuadrilla1(FVector Centro);
+    void SpawnCuadrilla2(FVector Centro);
+
+    // Revisión periódica
+    void RevisarCuadrilla1();
 };

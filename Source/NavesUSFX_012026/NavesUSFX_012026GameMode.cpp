@@ -1,13 +1,35 @@
 #include "NavesUSFX_012026GameMode.h"
 #include "NavesUSFX_012026Character.h"
 #include "UObject/ConstructorHelpers.h"
-#include "Enemigo.h"
 #include "GameFramework/PlayerStart.h"
 #include "Kismet/GameplayStatics.h"
 
+// Clases intermedias
+#include "EnemigoAereo.h"
+#include "EnemigoTerrestre.h"
+#include "EnemigoAcuatico.h"
+
+// Cuadrilla 1 - hijos de EnemigoAereo
+#include "EAHelicoptero.h"
+#include "EAAvion.h"
+#include "EADron.h"
+
+// Cuadrilla 2 - hijos de EnemigoTerrestre
+#include "ETSoldado.h"
+#include "ETTanque.h"
+#include "ETCamion.h"
+#include "ETBlindado.h"
+
+// Cuadrilla 2 - hijos de EnemigoAcuatico
+#include "EABarco.h"
+#include "EALancha.h"
+#include "EAMotoAcuatica.h"
+
 ANavesUSFX_012026GameMode::ANavesUSFX_012026GameMode()
 {
-    static ConstructorHelpers::FClassFinder<APawn> PlayerPawnBPClass(TEXT("/Game/ThirdPerson/Blueprints/BP_ThirdPersonCharacter"));
+    static ConstructorHelpers::FClassFinder<APawn> PlayerPawnBPClass(
+        TEXT("/Game/ThirdPerson/Blueprints/BP_ThirdPersonCharacter")
+    );
     if (PlayerPawnBPClass.Class != NULL)
     {
         DefaultPawnClass = PlayerPawnBPClass.Class;
@@ -23,128 +45,129 @@ void ANavesUSFX_012026GameMode::BeginPlay()
     AActor* PS = UGameplayStatics::GetActorOfClass(Mundo, APlayerStart::StaticClass());
     FVector Centro = PS ? PS->GetActorLocation() : FVector::ZeroVector;
 
-    for (int32 i = 0; i < CantidadNaves; i++)
-    {
-        FVector Posicion = Centro + FVector(i * 600.f, 0.f, 200.f);
-        AEnemigo* NuevaNave = Mundo->SpawnActor<AEnemigo>(AEnemigo::StaticClass(), Posicion, FRotator::ZeroRotator);
-        if (NuevaNave)
-        {
-            NuevaNave->IndiceEnFormacion = i;
-            AEnemigos.Add(NuevaNave);
-            UE_LOG(LogTemp, Warning, TEXT("Nave %d spawneada"), i);
-        }
-    }
+    // Solo aparece la cuadrilla 1 al inicio
+    SpawnCuadrilla1(Centro);
 
-    // Inicia el ciclo con movimiento autónomo
-    FaseMovimientoAutonomo();
-}
-
-void ANavesUSFX_012026GameMode::FaseMovimientoAutonomo()
-{
-    UE_LOG(LogTemp, Warning, TEXT("FASE: Movimiento Autonomo"));
-
-    for (AEnemigo* Nave : AEnemigos)
-    {
-        if (Nave)
-        {
-            Nave->bMovimientoAutonomo = true;
-            Nave->bTornadoVertical = false;
-            Nave->bTornadoHorizontal = false;
-        }
-    }
-
-    // Después de 10s ? tornado vertical
+    // Cada 2 segundos revisa si la cuadrilla 1 desapareció
     GetWorldTimerManager().SetTimer(
-        TimerCiclo,
+        TimerRevision,
         this,
-        &ANavesUSFX_012026GameMode::FaseTornadoVertical,
-        DuracionAutonomo,
-        false
+        &ANavesUSFX_012026GameMode::RevisarCuadrilla1,
+        2.0f,   // intervalo
+        true    // se repite
     );
 }
 
-void ANavesUSFX_012026GameMode::FaseTornadoVertical()
+// ??? CUADRILLA 1 — Aéreos ???????????????????????????????????????????
+void ANavesUSFX_012026GameMode::SpawnCuadrilla1(FVector Centro)
 {
-    UE_LOG(LogTemp, Warning, TEXT("FASE: Tornado Vertical"));
+    UWorld* Mundo = GetWorld();
+    if (!Mundo) return;
 
-    PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
-    if (!PlayerPawn) return;
+    // Polimorfismo: spawneamos hijos pero los guardamos como AEnemigo*
+    // Cada uno llama su propio Mover() gracias al polimorfismo
 
-    FVector Centro = PlayerPawn->GetActorLocation();
-
-    for (AEnemigo* Nave : AEnemigos)
+    for (int32 i = 0; i < CantidadPorTipo; i++)
     {
-        if (Nave)
-        {
-            Nave->bMovimientoAutonomo = false;
-            Nave->bTornadoVertical = true;
-            Nave->bTornadoHorizontal = false;
-            Nave->AnguloTornado = 0.f;
-            Nave->PosicionDestinoGameMode = Centro;
-        }
+        // AEAHelicoptero hereda de AEnemigoAereo que hereda de AEnemigo
+        FVector Pos = FVector(Centro.X + i * 600.f, Centro.Y, Centro.Z + 800.f);
+        AEnemigo* E = Mundo->SpawnActor<AEAHelicoptero>(AEAHelicoptero::StaticClass(), Pos, FRotator::ZeroRotator);
+        if (E) Cuadrilla1.Add(E);
     }
 
-    // Después de 10s ? movimiento autónomo
-    GetWorldTimerManager().SetTimer(
-        TimerCiclo,
-        this,
-        &ANavesUSFX_012026GameMode::FaseMovimientoAutonomo2,
-        DuracionTornado,
-        false
-    );
+    for (int32 i = 0; i < CantidadPorTipo; i++)
+    {
+        FVector Pos = FVector(Centro.X + i * 600.f, Centro.Y + 600.f, Centro.Z + 1000.f);
+        AEnemigo* E = Mundo->SpawnActor<AEAAvion>(AEAAvion::StaticClass(), Pos, FRotator::ZeroRotator);
+        if (E) Cuadrilla1.Add(E);
+    }
+
+    for (int32 i = 0; i < CantidadPorTipo; i++)
+    {
+        FVector Pos = FVector(Centro.X + i * 600.f, Centro.Y + 1200.f, Centro.Z + 600.f);
+        AEnemigo* E = Mundo->SpawnActor<AEADron>(AEADron::StaticClass(), Pos, FRotator::ZeroRotator);
+        if (E) Cuadrilla1.Add(E);
+    }
 }
 
-void ANavesUSFX_012026GameMode::FaseMovimientoAutonomo2()
+// ??? CUADRILLA 2 — Terrestres + Acuáticos ???????????????????????????
+void ANavesUSFX_012026GameMode::SpawnCuadrilla2(FVector Centro)
 {
-    UE_LOG(LogTemp, Warning, TEXT("FASE: Movimiento Autonomo 2"));
+    UWorld* Mundo = GetWorld();
+    if (!Mundo) return;
 
-    for (AEnemigo* Nave : AEnemigos)
+    // Terrestres — al nivel del suelo
+    for (int32 i = 0; i < CantidadPorTipo; i++)
     {
-        if (Nave)
-        {
-            Nave->bMovimientoAutonomo = true;
-            Nave->bTornadoVertical = false;
-            Nave->bTornadoHorizontal = false;
-        }
+        FVector Pos = FVector(Centro.X + i * 600.f, Centro.Y, Centro.Z + 300.0f);
+        AEnemigo* E = Mundo->SpawnActor<AETSoldado>(AETSoldado::StaticClass(), Pos, FRotator::ZeroRotator);
+        if (E) Cuadrilla2.Add(E);
     }
 
-    // Después de 10s ? tornado horizontal
-    GetWorldTimerManager().SetTimer(
-        TimerCiclo,
-        this,
-        &ANavesUSFX_012026GameMode::FaseTornadoHorizontal,
-        DuracionAutonomo,
-        false
-    );
+    for (int32 i = 0; i < CantidadPorTipo; i++)
+    {
+        FVector Pos = FVector(Centro.X + i * 600.f, Centro.Y + 600.f, Centro.Z);
+        AEnemigo* E = Mundo->SpawnActor<AETTanque>(AETTanque::StaticClass(), Pos, FRotator::ZeroRotator);
+        if (E) Cuadrilla2.Add(E);
+    }
+
+    for (int32 i = 0; i < CantidadPorTipo; i++)
+    {
+        FVector Pos = FVector(Centro.X + i * 600.f, Centro.Y + 1200.f, Centro.Z);
+        AEnemigo* E = Mundo->SpawnActor<AETCamion>(AETCamion::StaticClass(), Pos, FRotator::ZeroRotator);
+        if (E) Cuadrilla2.Add(E);
+    }
+
+    for (int32 i = 0; i < CantidadPorTipo; i++)
+    {
+        FVector Pos = FVector(Centro.X + i * 600.f, Centro.Y + 1800.f, Centro.Z);
+        AEnemigo* E = Mundo->SpawnActor<AETBlindado>(AETBlindado::StaticClass(), Pos, FRotator::ZeroRotator);
+        if (E) Cuadrilla2.Add(E);
+    }
+
+    // Acuáticos — debajo del suelo
+    for (int32 i = 0; i < CantidadPorTipo; i++)
+    {
+        FVector Pos = FVector(Centro.X + i * 600.f, Centro.Y - 600.f, Centro.Z - 1600.f);
+        AEnemigo* E = Mundo->SpawnActor<AEABarco>(AEABarco::StaticClass(), Pos, FRotator::ZeroRotator);
+        if (E) Cuadrilla2.Add(E);
+    }
+
+    for (int32 i = 0; i < CantidadPorTipo; i++)
+    {
+        FVector Pos = FVector(Centro.X + i * 600.f, Centro.Y - 1200.f, Centro.Z - 1200.f);
+        AEnemigo* E = Mundo->SpawnActor<AEALancha>(AEALancha::StaticClass(), Pos, FRotator::ZeroRotator);
+        if (E) Cuadrilla2.Add(E);
+    }
+
+    for (int32 i = 0; i < CantidadPorTipo; i++)
+    {
+        FVector Pos = FVector(Centro.X + i * 600.f, Centro.Y - 1800.f, Centro.Z - 1200.f);
+        AEnemigo* E = Mundo->SpawnActor<AEAMotoAcuatica>(AEAMotoAcuatica::StaticClass(), Pos, FRotator::ZeroRotator);
+        if (E) Cuadrilla2.Add(E);
+    }
 }
 
-void ANavesUSFX_012026GameMode::FaseTornadoHorizontal()
+// ??? REVISIÓN DEL TIMER ??????????????????????????????????????????????
+void ANavesUSFX_012026GameMode::RevisarCuadrilla1()
 {
-    UE_LOG(LogTemp, Warning, TEXT("FASE: Tornado Horizontal"));
-
-    PlayerPawn = UGameplayStatics::GetPlayerPawn(this, 0);
-    if (!PlayerPawn) return;
-
-    FVector Centro = PlayerPawn->GetActorLocation();
-
-    for (AEnemigo* Nave : AEnemigos)
-    {
-        if (Nave)
+    // Quitar del array los que ya fueron destruidos
+    Cuadrilla1.RemoveAll([](AEnemigo* E)
         {
-            Nave->bMovimientoAutonomo = false;
-            Nave->bTornadoVertical = false;
-            Nave->bTornadoHorizontal = true;
-            Nave->AnguloTornado = 0.f;
-            Nave->PosicionDestinoGameMode = Centro;
-        }
-    }
+            return E == nullptr || !IsValid(E);
+        });
 
-    // Después de 10s ? vuelve al inicio del ciclo
-    GetWorldTimerManager().SetTimer(
-        TimerCiclo,
-        this,
-        &ANavesUSFX_012026GameMode::FaseMovimientoAutonomo,
-        DuracionTornado,
-        false
-    );
+    // Si ya no queda ninguno ? spawneamos cuadrilla 2
+    if (Cuadrilla1.Num() == 0)
+    {
+        GetWorldTimerManager().ClearTimer(TimerRevision);
+
+        UWorld* Mundo = GetWorld();
+        if (!Mundo) return;
+
+        AActor* PS = UGameplayStatics::GetActorOfClass(Mundo, APlayerStart::StaticClass());
+        FVector Centro = PS ? PS->GetActorLocation() : FVector::ZeroVector;
+
+        SpawnCuadrilla2(Centro);
+    }
 }

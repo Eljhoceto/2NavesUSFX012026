@@ -1,7 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
-
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Enemigo.generated.h"
@@ -11,36 +8,26 @@ class UStaticMeshComponent;
 UCLASS()
 class NAVESUSFX_012026_API AEnemigo : public AActor
 {
-	GENERATED_BODY()
-	
-public:	
-	// Sets default values for this actor's properties
-	AEnemigo();
+    GENERATED_BODY()
 
-	UStaticMeshComponent* MallaEnemigo;
+public:
+    AEnemigo();
+    UStaticMeshComponent* MallaEnemigo;
+    float Velocidad = 1000.0f;
 
-	bool bMovimientoAutonomo = true;
-	FVector PosicionDestinoGameMode;
-
-	bool bTornadoVertical = false;
-	bool bTornadoHorizontal = false;
-	float AnguloTornado = 0.0f;
-	int32 IndiceEnFormacion = 0;
-	float VelocidadFormacion = 1500.0f;
-
-
-private:
-	TArray<FVector> PuntosPatrulla;
-	int32 IndiceActual;
-	float Velocidad = 1000.0f;
-
+    // Tiempo en segundos antes de destruirse (0 = no se destruye)
+    float TiempoVida = 0.0f;
 
 protected:
-	// Called when the game starts or when spawned
-	virtual void BeginPlay() override;
+    TArray<FVector> PuntosPatrulla;
+    int32 IndiceActual = 0;
 
-public:	
-	// Called every frame
-	virtual void Tick(float DeltaTime) override;
+    // Timer de vida — cada hijo lo usa si TiempoVida > 0
+    FTimerHandle TimerVida;
 
+    virtual void BeginPlay() override;
+    virtual void Mover(float DeltaTime); // polimorfismo
+
+public:
+    virtual void Tick(float DeltaTime) override;
 };
